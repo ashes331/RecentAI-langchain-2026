@@ -1,0 +1,12 @@
+faiss-cpu==1.16.0
+langchain==1.5.2
+langchain-community==0.4.2
+langchain-core==1.8.5
+langchain-ollama==1.2.0
+langchain-text-splitters==1.2.0
+langgraph==1.2.24
+pypdf==7.2.0
+python-dotenv==1.2.4
+requests==2.34.2
+slack_bolt==1.30.0
+slack_sdk==3.48.0

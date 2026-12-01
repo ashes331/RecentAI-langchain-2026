@@ -1,62 +1,62 @@
-
 # =============================================================
-# 최신인공지능 2026 - Git 추적 정책
-#   저장소 루트 : 2026/
-#   추적 대상   : {N}week/code/ 아래의 파일만
-#   제외 대상   : 그 외 전부 (PPT, plane, 배포, img, source, colab_build 등)
-#
-#   "무시 -> 한 단계만 예외 -> 다시 무시" 방식으로
-#   code 폴더까지만 길을 열어준다.
+# 논문 QA 슬랙 봇
+# ※ 줄 끝에 주석을 쓰지 않는다. git 은 줄 시작의 # 만 주석으로 본다.
 # =============================================================
 
-# 0단계) 최상위의 모든 것을 무시
-#        -> source/, colab_build/, Colab_실습_안내.md 등이 여기서 걸러진다.
-/*
-!/.gitignore
+# 비밀정보 (토큰, API 키)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.json
+.claude/settings.local.json
 
-# 1단계) 주차 폴더({N}week)는 탐색만 허용하고 내부는 다시 무시
-#        -> PPT, plane, 배포, img 는 여기서 걸러진다.
-!/*week/
-/*week/*
+# 논문 PDF 와 인덱스 (FAISS 인덱스에는 논문 본문 텍스트가 들어 있다)
+*.pdf
+!/slack_bot/my_data/새싹이_사용설명서.pdf
+index_*/
+*.faiss
+index.pkl
+index.bytes
+uploads_tmp/
+eval_papers/
 
-# 2단계) code 폴더만 추적 (하위 폴더까지 전부 포함)
-!/*week/code/
+# 봇이 만드는 파일
+notes.json
+*.log
 
-# -------------------------------------------------------------
-# 3단계) code 폴더 안이라도 올리면 안 되는 것들 (위 예외보다 우선)
-# -------------------------------------------------------------
-
-# 파이썬 / 노트북 부산물
-**/__pycache__/
-**/*.py[cod]
-**/.ipynb_checkpoints/
-**/.pytest_cache/
-**/*.egg-info/
+# 파이썬 부산물
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+*.egg-info/
 
 # 가상환경 / 패키지
-**/venv/
-**/.venv/            # 수업 표기를 venv 로 통일하기 전(~2026-09-05)에 만들어진 폴더 대비
-**/env/
-**/node_modules/
+venv/
+.venv/
+env/
+node_modules/
 
-# 비밀정보 (API 키 등)
-**/.env
-**/.env.*
-**/*.key
-**/*.pem
-**/secrets.json
-
-# 모델 가중치 · 대용량 데이터 (GitHub 100MB 제한)
-**/*.gguf
-**/*.bin
-**/*.safetensors
-**/*.pt
-**/*.pth
-**/*.onnx
-**/*.ckpt
+# 모델 가중치 / 대용량 파일
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.ckpt
 
 # 에디터 / OS 부산물
-**/.vscode/
-**/.idea/
-**/.DS_Store
-**/Thumbs.db
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+eval_questions.csv
+followup_pairs.csv
+eval_results.csv
+
+eval_*.csv
+uploads_tmp/
+eval_papers/
