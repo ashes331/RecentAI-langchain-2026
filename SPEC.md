@@ -31,7 +31,7 @@
 ### 0.3 원칙
 
 1. **기준 파일은 고치지 않는다.** 고치는 곳은 §3 표에 전부 적고, `git diff`로 기준 코드와의 차이를 그대로 보여 줄 수 있게 한다.
-2. 고치는 기준 파일은 `bot_config.py`(교수님이 고치라고 한 파일)뿐이다. `slack_agent_bot.py`와 `bot_graph.py`는 원본 그대로다(D12, D22). **12/5 번복**: MCP 도구를 위해 `bot_graph.py`의 도구 갈래 설명·`TOOL_SYSTEM`·`DANGEROUS`·도움말 문구를 바꾸고 `classify`에 단서 게이트를 더했으며, `mcp_server.py`의 도구를 교체하고 `bot_config.py`의 `USE_MCP`를 `True`로 했다(D25, D26).
+2. 고치는 기준 파일은 `bot_config.py`(교수님이 고치라고 한 파일)뿐이다. `slack_agent_bot.py`와 `bot_graph.py`는 원본 그대로다(D12, D22). **12/5 번복**: MCP 도구를 위해 `bot_graph.py`의 도구 갈래 설명·`TOOL_SYSTEM`·`DANGEROUS`·도움말 문구를 바꾸고 `classify`에 단서 게이트를 더했으며, `mcp_server.py`의 도구를 교체하고 `bot_config.py`의 `USE_MCP`를 `True`로 했으며, `slack_agent_bot.py`의 USAGE 도구 예시 문자열을 급수로 바꿨다(D25, D26, D27).
 3. 확장은 환경변수 `UPLOAD_ENABLED=0`으로 끌 수 있어야 한다. 끄면 기준 코드와 같게 동작한다.
 4. 근거 없는 수치를 쓰지 않는다. 모르는 값은 `확인 필요`로 두고 실측해서 바꾼다.
 
@@ -111,7 +111,7 @@ flowchart LR
 | `build_my_index.py` | 그대로 | | |
 | `faiss_io.py` | 그대로 (13주차 자료에서 가져옴) | | |
 | `bot_graph.py` | **수정 (12/5)** | 도구 갈래 설명·`TOOL_SYSTEM`·`DANGEROUS`(`record_watering`)·도움말의 도구 줄, `classify`의 단서 게이트(D25, D26). 12/1의 `ROUTES`·`ANSWER_PROMPT` 보정 실험은 되돌린 그대로다(D22) | P3 |
-| `slack_agent_bot.py` | 그대로 | §6.9 | |
+| `slack_agent_bot.py` | **USAGE 문자열만 수정 (12/5)** | 도구 예시를 메모에서 급수로 교체. 로직은 그대로(D27). §6.9 | |
 | `mcp_server.py` | **도구 교체 (12/5)** | 메모 도구 3개 → 새싹이 급수 도구 3개. 급수 규칙은 설명서 p.2의 문장만 옮겼다 | P3 |
 | `paper_upload.py` | **새 파일** | 업로드 수신, 검증, 인덱싱, 교체, 복구, 명령 | P0-B |
 | `run_paper_bot.py` | **새 파일** | 기준 봇을 가져와 업로드와 명령을 붙이는 실행 파일 | P0-B |
@@ -385,7 +385,7 @@ if old:
 
 ### 6.9 기준 봇에 붙이는 방법 — `run_paper_bot.py`
 
-처음에는 `slack_agent_bot.py`에 몇 줄을 더할 계획이었으나, **기준 파일을 고치지 않는** 실행 파일로 바꿨다(D12).
+처음에는 `slack_agent_bot.py`에 몇 줄을 더할 계획이었으나, **기준 파일을 고치지 않는** 실행 파일로 바꿨다(D12). → **12/5**: `slack_agent_bot.py`는 USAGE 문자열만 교체했고 로직은 그대로다(D27).
 
 1. `slack_agent_bot`을 가져온다(`app`, 이벤트 연결, `answer()`가 만들어진다. `__main__` 아래 코드는 실행되지 않는다).
 2. `paper_upload.register(app)`로 같은 `app`에 `file_shared`를 연결한다.
@@ -589,7 +589,7 @@ notes.json
 | D9 | LangSmith는 제출 요건에서 빠졌고 기본으로 꺼 둔다(`.env`의 `LANGSMITH_TRACING`으로 켤 수 있음) | 켜면 논문 내용이 외부 서버에 기록됨 |
 | D10 | MCP는 마지막에 판단 → 켜지 않음(D15) | 기준 코드의 권고(RAG 먼저), VRAM 실측 → **번복(12/5, D25)** |
 | D11 | DM·비공개 채널 업로드는 시험하지 않음 | 범위 축소 |
-| D12 | 기준 파일 수정은 `bot_config.py`의 값뿐. 업로드는 `run_paper_bot.py`로 붙인다 | 처음에는 `slack_agent_bot.py`를 몇 줄 고치려 했으나 고치지 않고도 붙일 수 있었다 |
+| D12 | 기준 파일 수정은 `bot_config.py`의 값뿐. 업로드는 `run_paper_bot.py`로 붙인다 | 처음에는 `slack_agent_bot.py`를 몇 줄 고치려 했으나 고치지 않고도 붙일 수 있었다 → **부분 번복(12/5)**: `bot_graph.py`·`mcp_server.py`(D25, D26)와 `slack_agent_bot.py`의 USAGE 문자열(D27)도 고쳤다 |
 | D13 | `CITE_EXAMPLE = "파일명 p.3"` | 시험 A에서 예시 파일명을 베끼지 않은 값(0/3). 업로드로 파일 이름이 바뀌어도 고칠 필요가 없다. **정정(12/1)**: 이후 평가의 `TOP_K = 5` 실행 26개 중 2개에서 예시를 비슷하게 베꼈다. 줄일 뿐 없애지는 못한다 |
 | D14 | 실험용 논문 1은 저자 소개 쪽을 뺀 12쪽 사본, 원본은 `my_data_original/` (11/30. **12/1부터 기본 문서는 새싹이 설명서**, D23) | 저자 소개(p.13~14)는 논문 질문의 근거가 아니라서 인덱스에서 뺐다. 앞쪽의 쪽 번호는 불변. 업로드한 논문은 손질하지 않으므로 평가에 적는다 |
 | D15 | MCP는 켜지 않는다 | `ollama ps` 4.1GB, GPU 사용 5.0/6GB에서 `llama3.2:3b`(약 2GB)를 더하면 6GB 초과로 추정. 교수님께는 근거와 함께 설명(Q3) → **번복(12/5, D25)**: 필수 요건 때문에 켰다. 6GB에서는 모델이 번갈아 올라가는 것으로 추정 |
