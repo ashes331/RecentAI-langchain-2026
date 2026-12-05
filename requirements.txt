@@ -1,10 +1,12 @@
 faiss-cpu==1.16.0
+fastmcp==4.2.6
 langchain==1.5.2
 langchain-community==0.4.2
 langchain-core==1.8.5
 langchain-ollama==1.2.0
 langchain-text-splitters==1.2.0
 langgraph==1.2.24
+mcp==2.3.0
 pypdf==7.2.0
 python-dotenv==1.2.4
 requests==2.34.2

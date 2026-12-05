@@ -105,7 +105,7 @@ MAX_TOOL_ROUNDS = int(os.getenv("WEEK13_MAX_TOOL_ROUNDS", "1"))    # ③ 도구 
 MCP_SERVER = HERE / "mcp_server.py"
 
 # ③ 사람 승인이 필요한 도구 — 쓰기 · 삭제 · 발송처럼 되돌릴 수 없는 것 (2교시 §2 «정말 위험한 도구에만»)
-DANGEROUS = {"add_note", "delete_note"}
+DANGEROUS = {"record_watering"}
 
 llm = ChatOllama(model=MODEL, temperature=0)
 
@@ -175,8 +175,9 @@ def contextualize(state: State) -> dict:
 # ── 1. classify — 12주차 my_bot_graph.py 의 ROUTES 표 그대로 (갈래만 이 봇에 맞게) ──
 ROUTES = {
     C.TOPIC: (C.TOPIC_DESC, C.TOPIC_EXAMPLES),   # ✏️ bot_config.py — 내 데이터의 주제
-    "도구": ("메모를 저장 · 조회 · 삭제해 달라는 요청",
-             ["메모 남겨줘: 금요일 휴학 상담", "내 메모 보여줘", "2번 메모 지워줘"]),
+    "도구": ("토양 수분 같은 숫자를 주고 급수량 계산을 시키거나, 급수했다고 기록 · 기록 조회를 요청하는 질문 "
+             "(내 숫자 없이 설명서에 적힌 내용을 묻는 질문은 도구가 아니라 문서다)",
+             ["토양 수분이 25%인데 물을 얼마나 줘야 해?", "방금 80mL 급수했어, 기록해줘", "급수 기록 보여줘"]),
     "도움말": ("이 봇이 무엇을 할 수 있는지, 어떻게 쓰는지 묻는 질문",
                ["너 뭐 할 수 있어?", "사용법 알려줘"]),
     "일반": ("인사 · 감사 · 잡담 · 일반 상식 같은 그 밖의 질문",
@@ -208,16 +209,40 @@ CLASSIFY_PROMPT = ChatPromptTemplate.from_messages([
 ])
 
 
+# 단서 게이트 — 도구 갈래를 넣으면 문서 질문이 도구로 샌다(측정: 문서 정답 18→9).
+# 숫자·기록 단서가 없으면 도구 갈래를 후보에서 뺀다(12/5 측정: 세트② 문서 3→7, 도구 오분류 5→0.
+# 대신 단서 낱말이 없는 도구 질문은 도구로 갈 수 없다). ROUTES 에 도구가 없으면(USE_MCP=False) 게이트도 없다.
+TOOL_CLUE = re.compile(r"[0-9]|기록|적어|적은|남겨|저장")
+ROUTES_NO_TOOL = {k: v for k, v in ROUTES.items() if k != "도구"}
+
+
+class RouteNoTool(BaseModel):
+    """질문을 어느 갈래로 보낼지."""
+
+    route: Literal[tuple(ROUTES_NO_TOOL)] = Field(description=" / ".join(f"{k}: {v[0]}" for k, v in ROUTES_NO_TOOL.items()))
+
+
+CLASSIFY_PROMPT_NO_TOOL = ChatPromptTemplate.from_messages([  # CLASSIFY_PROMPT 와 같은 문구 형식, 도구만 뺀 사본
+    ("system",
+     "너는 대학 슬랙 봇의 질문 분류기다. 질문을 아래 갈래 중 하나로 분류한다.\n"
+     + "\n".join(f"- '{k}': {crit}" for k, (crit, _) in ROUTES_NO_TOOL.items())
+     + "\n예시) " + " / ".join(f"'{q}' → {k}" for k, (_, qs) in ROUTES_NO_TOOL.items() for q in qs)),
+    ("human", "{q}"),
+])
+
+
 def classify(state: State) -> dict:
+    gated = "도구" in ROUTES and not TOOL_CLUE.search(state["standalone"])
+    prompt, model = (CLASSIFY_PROMPT_NO_TOOL, RouteNoTool) if gated else (CLASSIFY_PROMPT, Route)
     try:
-        route = (CLASSIFY_PROMPT | llm.with_structured_output(Route)).invoke({"q": state["standalone"]}).route
+        route = (prompt | llm.with_structured_output(model)).invoke({"q": state["standalone"]}).route
     except Exception as e:
         print(f"  [classify] ⚠️ 실패 ({type(e).__name__}) → {FALLBACK}")
         route = FALLBACK
     if route == "도구" and not TOOLS_ON:
         print("  [classify] 도구 → (MCP 꺼짐) 일반")
         route = "일반"
-    print(f"  [classify] {route}")
+    print(f"  [classify] {route}" + ("  (단서 없음 → 도구 제외)" if gated else ""))
     return {"route": route, "path": walked(state, "classify")}
 
 
@@ -302,7 +327,7 @@ def give_up(state: State) -> dict:
 # ── 3. 도움말 · 일반 — 12주차 my_bot_graph.py 그대로 ─────────────────
 HELP_TEXT = (f"저는 {C.BOT_INTRO}입니다.\n"
              + (f"• {C.TOPIC} 질문 — {C.TOPIC_HELP}.\n" if C.USE_RAG else "")
-             + ("• 메모 — «메모 남겨줘: …» «내 메모 보여줘» «2번 메모 지워줘». 저장 · 삭제는 승인을 받고 합니다.\n"
+             + ("• 급수 도구 — «토양 수분이 25%인데 물을 얼마나 줘야 해?» «방금 80mL 급수했어, 기록해줘» «급수 기록 보여줘». 기록 저장은 승인을 받고 합니다.\n"
                 if C.USE_MCP else "")
              + "• 같은 스레드에서 이어 물으면 앞 대화를 기억합니다 («그럼 그건요?»).")
 
@@ -326,10 +351,11 @@ def general(state: State) -> dict:
 
 # ── 4. ③ MCP 도구 + 승인 — 1교시 agent ⇄ ToolNode + 2교시 interrupt ──────
 TOOL_SYSTEM = SystemMessage(
-    "너는 메모 도구를 쓰는 조수다. 도구 고르는 기준:\n"
-    "- 메모를 보여 달라 · 목록 · 뭐 있어 → list_notes\n"
-    "- 메모를 남겨 달라 · 저장 · 적어 줘 → add_note (text 에는 ':' 뒤의 메모 내용만 그대로)\n"
-    "- N번 메모를 지워 달라 · 삭제 → delete_note (note_id 에는 번호)\n"
+    "너는 새싹이 급수 도구를 쓰는 조수다. 도구 고르는 기준:\n"
+    "- 토양 수분(%)을 알려 주며 물을 줘야 하는지 · 얼마나 줘야 하는지 묻는다 → watering_advice "
+    "(soil_moisture_percent 에는 사용자가 말한 수분 숫자만)\n"
+    "- 급수했다 · 기록해 줘 → record_watering (amount_ml 에는 사용자가 말한 mL 숫자만. 말하지 않은 숫자를 지어내지 마라)\n"
+    "- 급수 기록을 보여 달라 · 목록 → list_watering_log\n"
     "도구 결과를 받으면 반드시 한국어 한두 문장으로 결과를 알려 줘라. 같은 도구를 같은 인자로 두 번 이상 호출하지 마라. "
     "도구 결과가 '거부' 이면 다시 시도하지 말고 거부되었다고 답하라.")
 
@@ -605,8 +631,8 @@ def main() -> None:
 
   ① 같은 스레드 둘째 질문   contextualize 가 «그럼 · 그거 …» 를 앞 대화로 풀었나 · 메시지 수가 쌓이나
   ② 문서 질문의 경로        classify → search → grade → answer  (부실하면 rewrite → search 순환)
-  ③ 메모 남기기            tool_agent → tools 에서 ⏸ 승인 요청 → approve 면 저장 · reject 면 실행 안 함
-     메모 보기             list_notes 는 읽기라서 승인 없이 바로
+  ③ 급수 기록 저장         tool_agent → tools 에서 ⏸ 승인 요청 → approve 면 저장 · reject 면 실행 안 함
+     급수량 계산 · 기록 조회  watering_advice · list_watering_log 는 읽기라서 승인 없이 바로
 """)
 
 

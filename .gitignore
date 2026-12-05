@@ -60,3 +60,5 @@ eval_results.csv
 eval_*.csv
 uploads_tmp/
 eval_papers/
+slack_bot/watering_log.json
+slack_bot/notes.json
